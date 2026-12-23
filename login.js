@@ -14,9 +14,13 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #login[open]{display:grid;place-items:center}#login::backdrop{background:var(--bg)}
 #login form{width:min(100%,400px);display:grid;gap:18px;padding:36px 32px;border-radius:18px;background:var(--panel)}
 #login .logo{width:116px;fill:var(--ink);display:block;margin-bottom:10px}#login h1{font-size:30px}
-#login label{display:grid;gap:7px;font-size:14px;color:var(--soft)}#login input{color:var(--ink)}
+#login label{font-size:18px;color:var(--ink)}#login .pw{position:relative;margin-top:-8px}
+#login input{color:var(--ink);min-height:64px;padding:12px 84px 12px 18px;font-size:22px}
+#login input[type=password]{font-family:system-ui,Arial,sans-serif;font-size:30px;letter-spacing:.06em}
+#login .eye{position:absolute;right:8px;top:10px;min-width:64px;min-height:44px;text-align:center;font-size:16px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+#login .pill{min-height:56px;font-size:18px}
 #login .txt,#signout{min-height:44px;text-decoration:underline;text-underline-offset:3px;font-size:14px;color:var(--soft)}
-#login .txt{justify-self:center}#login p{font-size:15px;color:var(--soft)}#login p:empty{display:none}#login .bad{color:var(--err)}
+#login .txt{justify-self:center}#login p{font-size:17px;color:var(--soft)}#login p:empty{display:none}#login .bad{color:var(--err)}
 #login button:disabled{opacity:.55}#signout{display:block;padding:0 14px}
 @media(max-width:820px){#signout{position:absolute;right:16px;top:38px;padding:0;min-height:28px;z-index:3}}</style>`);
 const box = document.createElement('dialog'); box.id = 'login'; box.setAttribute('aria-labelledby', 'login-h');
@@ -24,7 +28,7 @@ document.body.append(box);
 let locked = false;
 box.addEventListener('cancel', e => e.preventDefault());
 box.addEventListener('close', () => locked && box.showModal());
-const PASS = '<label>Password<input id="l-pass" type="password" autocomplete="current-password" required></label>';
+const PASS = '<label for="l-pass">Password</label><div class="pw"><input id="l-pass" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required><button class="eye" type="button" aria-label="Show password">Show</button></div>';
 const SCREENS = {
   in: ['welcome', '', PASS, 'Sign in', '', ''],
   none: ['no access yet', 'You’re signed in, but this password hasn’t been given access to the hub yet.', '', 'Try again', 'Use a different password', 'out'],
@@ -38,6 +42,7 @@ const ask = (which, note = '', bad = true) => new Promise(done => {
   const say = (t, isBad = true) => { $('#l-msg').textContent = t; $('#l-msg').className = isBad ? 'bad' : ''; };
   say(note, bad); locked = true; if (!box.open) box.showModal();
   ($('input') || $('button')).focus();
+  if ($('.eye')) $('.eye').onclick = () => { const i = $('#l-pass'), show = i.type == 'password'; i.type = show ? 'text' : 'password'; $('.eye').textContent = show ? 'Hide' : 'Show'; $('.eye').setAttribute('aria-label', show ? 'Hide password' : 'Show password'); i.focus(); };
   if (alt) $('.txt').onclick = async () => {
     if (to == 'out') { quiet = true; await sb.auth.signOut({ scope: 'local' }); quiet = false; done(ask('in')); } else done(ask(to));
   };
