@@ -79,8 +79,20 @@ begin
   return p_name || ' can now use the hub';
 end $$;
 
+-- Changes someone's password. Only works here in the SQL Editor.
+create or replace function public.hub_password(p_name text, p_password text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  if length(p_password) < 10 then raise exception 'Use at least 10 characters'; end if;
+  update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf'))
+  where id = (select user_id from public.hub_members where name = p_name);
+  if not found then raise exception 'Nobody called % uses the hub', p_name; end if;
+  return 'Password changed for ' || p_name;
+end $$;
+
 revoke all on function public.hub_ok(), public.hub_merge(jsonb, jsonb), public.hub_stamp(), public.hub_load(),
-  public.hub_save(text, jsonb, boolean), public.hub_delete(text), public.hub_add(text, text)
+  public.hub_save(text, jsonb, boolean), public.hub_delete(text), public.hub_add(text, text),
+  public.hub_password(text, text)
   from public, anon, authenticated;
 grant execute on function public.hub_ok(), public.hub_merge(jsonb, jsonb), public.hub_stamp(), public.hub_load(),
   public.hub_save(text, jsonb, boolean), public.hub_delete(text) to authenticated;

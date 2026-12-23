@@ -2,12 +2,9 @@
    Provides the same small interface the hub uses inside Claude, backed by Supabase. */
 (() => {
 const c = window.HUB_CONFIG;
-if (window.claude?.use || !c?.url || !c?.key || !window.supabase) return;
+if (window.claude?.use || !c?.url || !c?.key || !c.logins?.length || !window.supabase) return;
 
-const hash = new URLSearchParams(location.hash.slice(1));
-const choosing = /^(recovery|invite)$/.test(hash.get('type') || ''), linkError = hash.get('error_description');
-if (linkError) history.replaceState(null, '', location.pathname);
-const sb = supabase.createClient(c.url, c.key, { auth: { flowType: 'implicit' } });
+const sb = supabase.createClient(c.url, c.key, { auth: { detectSessionInUrl: false } });
 const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
 const $ = s => box.querySelector(s);
 
@@ -27,44 +24,31 @@ document.body.append(box);
 let locked = false;
 box.addEventListener('cancel', e => e.preventDefault());
 box.addEventListener('close', () => locked && box.showModal());
-const F = {
-  email: '<label>Email<input id="l-email" type="email" autocomplete="username" required></label>',
-  pass: '<label>Password<input id="l-pass" type="password" autocomplete="current-password" required></label>',
-  fresh: '<label>New password (at least 10 characters)<input id="l-pass" type="password" autocomplete="new-password" minlength="10" required></label>'
-};
+const PASS = '<label>Password<input id="l-pass" type="password" autocomplete="current-password" required></label>';
 const SCREENS = {
-  in: ['sign in', '', F.email + F.pass, 'Sign in', 'Forgot or need to set a password?', 'reset'],
-  reset: ['set a password', 'Enter your email and we’ll send you a link to choose a new password.', F.email, 'Send the link', 'Back to sign in', 'in'],
-  fresh: ['choose a password', '', F.fresh, 'Save and open the hub', '', ''],
-  none: ['no access yet', 'You’re signed in, but this login hasn’t been added to the hub. Ask Brooke to add you.', '', 'Try again', 'Use a different login', 'out'],
+  in: ['welcome', '', PASS, 'Sign in', '', ''],
+  none: ['no access yet', 'You’re signed in, but this password hasn’t been given access to the hub yet.', '', 'Try again', 'Use a different password', 'out'],
   down: ['can’t connect', 'We couldn’t reach the hub. Check your connection, then try again.', '', 'Try again', '', '']
 };
 /* Shows one screen and resolves when the person gets through it */
 const ask = (which, note = '', bad = true) => new Promise(done => {
-  const [h, p, fields, go, alt, to] = SCREENS[which], mail = $('#l-email')?.value || '';
+  const [h, p, fields, go, alt, to] = SCREENS[which];
   box.innerHTML = `<form><div>${document.querySelector('svg.logo')?.outerHTML || ''}</div><h1 id="login-h">${h}</h1><p>${p}</p>${fields}
     <p id="l-msg" role="status"></p><button class="pill" type="submit">${go}</button>${alt ? `<button class="txt" type="button">${alt}</button>` : ''}</form>`;
   const say = (t, isBad = true) => { $('#l-msg').textContent = t; $('#l-msg').className = isBad ? 'bad' : ''; };
-  if ($('#l-email')) $('#l-email').value = mail;
   say(note, bad); locked = true; if (!box.open) box.showModal();
-  (mail && $('#l-pass') || $('input') || $('button')).focus();
+  ($('input') || $('button')).focus();
   if (alt) $('.txt').onclick = async () => {
     if (to == 'out') { quiet = true; await sb.auth.signOut({ scope: 'local' }); quiet = false; done(ask('in')); } else done(ask(to));
   };
   $('form').onsubmit = async e => {
     e.preventDefault(); const b = $('.pill'); if (b.disabled) return; b.disabled = true; say('');
-    const email = $('#l-email')?.value.trim(), password = $('#l-pass')?.value;
+    const password = $('#l-pass')?.value;
     try {
       if (which == 'in') {
-        const { error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) return say(error.code == 'invalid_credentials' ? 'That email and password don’t match.' : error.status == 429 ? 'Too many tries. Wait a minute, then try again.' : error.status ? error.message : 'We couldn’t reach the hub. Check your connection.');
-      } else if (which == 'reset') {
-        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-        if (error) return say(error.status == 429 ? 'Too many emails sent. Wait an hour, then try again.' : 'We couldn’t send that. Please try again.');
-        return say('If that email has a login, a link is on its way. Open it to choose a password.', false);
-      } else if (which == 'fresh') {
-        const { error } = await sb.auth.updateUser({ password });
-        if (error) return say(error.message);
+        /* Each person has their own password, so the password alone says who is signing in */
+        let error; for (const email of c.logins) { ({ error } = await sb.auth.signInWithPassword({ email, password })); if (error?.code != 'invalid_credentials') break; }
+        if (error) { say(error.code == 'invalid_credentials' ? 'That password isn’t right.' : error.status == 429 ? 'Too many tries. Wait a few minutes, then try again.' : error.status ? error.message : 'We couldn’t reach the hub. Check your connection.'); $('#l-pass').select(); return; }
       }
       done();
     } finally { b.disabled = false; }
@@ -112,8 +96,6 @@ const user = { id: async () => me, can: async () => true, profiles: async list =
 
 /* ---------- start ---------- */
 const enter = async () => {
-  if (choosing && !last && (await sb.auth.getSession()).data.session) await ask('fresh');
-  else if (linkError) await ask('in', 'That link has expired or was already used. Ask for a new one below.');
   for (;;) {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { await ask('in'); continue; }

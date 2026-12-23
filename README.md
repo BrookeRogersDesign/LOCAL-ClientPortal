@@ -17,15 +17,14 @@ A shared marketing hub with four sections: calendar, social media, email marketi
 
 1. Create a project at supabase.com.
 2. **SQL Editor:** paste in all of `setup.sql` and run it.
-3. **Authentication > URL Configuration:** set the Site URL to `https://brookerogersdesign.github.io/LOCAL-ClientPortal/` and add the same address under Redirect URLs.
-4. **Authentication > Users > Add user:** create a login for each person, with "Auto Confirm User" on.
-5. **SQL Editor:** give each login access, using the email from step 4:
+3. **Authentication > Users > Add user:** create `person1@local-hub.example` and `person2@local-hub.example`, each with its own long password and "Auto Confirm User" on. These addresses are placeholders. People only ever type their password, so the two passwords must be different.
+4. **SQL Editor:** give each login access and a name:
    ```sql
-   select hub_add('person@example.com', 'First name');
+   select hub_add('person1@local-hub.example', 'First name');
    ```
-6. **Project Settings > API Keys:** copy the Project URL and the **publishable** key into `config.js`, then push.
+5. **Project Settings > API Keys:** copy the Project URL and the **publishable** key into `config.js`, then push.
 
-Anyone can choose their own password from "Forgot or need to set a password?" on the sign-in screen.
+To change a password later, run `select hub_password('First name', 'the new password');` in the SQL Editor.
 
 ## How access works
 
