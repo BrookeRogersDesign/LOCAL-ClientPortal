@@ -2,7 +2,7 @@
 
 A shared marketing hub with four sections: calendar, social media, email marketing, and projects & requests.
 
-- **Site:** https://brookerogersdesign.github.io/LOCAL-ClientPortal/
+- **Site:** https://localstudios-hub.vercel.app/
 - **Stack:** plain HTML and JavaScript on GitHub Pages. Logins, entries and images live in Supabase, not in this repository.
 
 | File | What it is |
